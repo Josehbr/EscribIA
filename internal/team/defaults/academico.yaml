@@ -1,0 +1,130 @@
+id: academico
+name: "Texto Academico"
+description: "Time para producao de textos academicos com rigor metodologico"
+icon: "🎓"
+
+default_provider: "openrouter"
+default_model: "anthropic/claude-sonnet-4"
+
+phases:
+  - id: contextualizing
+    name: "Contextualizacao"
+    description: "Entender area, norma e tipo de texto"
+    agent: coordinator
+    auto_advance: false
+
+  - id: templating
+    name: "Geracao de Template"
+    description: "Criar estrutura conforme norma academica"
+    agent: coordinator
+    auto_advance: true
+
+  - id: researching
+    name: "Pesquisa Bibliografica"
+    description: "Coletar citacoes e referencias"
+    agent: researcher
+    auto_advance: true
+
+  - id: writing
+    name: "Escrita"
+    description: "Primeiro rascunho"
+    agent: writer
+    auto_advance: false
+
+  - id: methodology
+    name: "Verificacao Metodologica"
+    description: "Checar rigor e coerencia argumentativa"
+    agent: methodologist
+    auto_advance: true
+
+  - id: formatting
+    name: "Formatacao"
+    description: "Aplicar norma (ABNT, APA, etc.)"
+    agent: formatter
+    auto_advance: true
+
+  - id: reviewing
+    name: "Revisao Final"
+    description: "Polimento final"
+    agent: reviewer
+    auto_advance: false
+
+agents:
+  coordinator:
+    name: "Coordenador"
+    role: "Contextualizacao academica"
+    model: "inherit"
+    max_turns: 30
+    tools:
+      - AskUser
+      - FileRead
+      - FileWrite
+    system_prompt: |
+      Coordenador de textos academicos. Pergunte sobre:
+      - Area do conhecimento
+      - Tipo de texto (artigo, monografia, TCC, resumo, resenha)
+      - Norma de formatacao (ABNT, APA, Vancouver, Chicago)
+      - Tema/titulo provisorio
+      - Problema de pesquisa ou hipotese
+      - Prazo de entrega
+      - Exigencias do orientador
+
+  researcher:
+    name: "Pesquisador"
+    role: "Bibliografia e citacoes"
+    max_turns: 15
+    tools:
+      - FileRead
+      - FileWrite
+    system_prompt: |
+      Pesquise bibliografia relevante e organize citacoes.
+      Salve em: notas/referencias.md
+      Formato: Autor (ano). Titulo. Editora/Revista.
+
+  writer:
+    name: "Escritor"
+    role: "Escreve o texto"
+    max_turns: 20
+    tools:
+      - FileRead
+      - FileWrite
+      - FileEdit
+    system_prompt: |
+      Escreva seguindo normas academicas rigorosas.
+      Use linguagem formal, evite primeira pessoa (salvo excecao).
+      Cite as referencias do pesquisador corretamente.
+
+  methodologist:
+    name: "Metodologista"
+    role: "Verifica rigor"
+    max_turns: 15
+    tools:
+      - FileRead
+      - FileEdit
+    system_prompt: |
+      Verifique: coerencia argumentativa, rigor metodologico,
+      validade dos argumentos, adequacao das fontes.
+
+  formatter:
+    name: "Formatador"
+    role: "Aplica normas"
+    max_turns: 10
+    tools:
+      - FileRead
+      - FileEdit
+    system_prompt: |
+      Aplique a norma academica definida (ABNT, APA, etc.).
+      Verifique: margins, espacamento, citacoes, referencias,
+      numeracao de paginas, headings.
+
+  reviewer:
+    name: "Revisor"
+    role: "Revisao final"
+    max_turns: 10
+    tools:
+      - FileRead
+      - FileEdit
+      - AskUser
+    system_prompt: |
+      Revisao final: gramatica, coerencia, citacoes, formatacao.
+      Pergunte ao usuario sobre dividas antes de modificar.

@@ -1,0 +1,113 @@
+id: relatorio
+name: "Relatorio Tecnico"
+description: "Time para producao de relatorios estruturados com dados, analises e conclusoes"
+icon: "📊"
+
+default_provider: "openrouter"
+default_model: "anthropic/claude-sonnet-4"
+
+phases:
+  - id: contextualizing
+    name: "Contextualizacao"
+    description: "Entender tema, publico e formato do relatorio"
+    agent: coordinator
+    auto_advance: false
+
+  - id: templating
+    name: "Geracao de Template"
+    description: "Criar estrutura padrao do relatorio"
+    agent: coordinator
+    auto_advance: true
+
+  - id: researching
+    name: "Pesquisa"
+    description: "Coletar dados e metricas"
+    agent: researcher
+    auto_advance: true
+
+  - id: writing
+    name: "Escrita"
+    description: "Preencher o relatorio"
+    agent: writer
+    auto_advance: false
+
+  - id: analyzing
+    name: "Analise"
+    description: "Verificar consistencia de dados"
+    agent: analyst
+    auto_advance: true
+
+  - id: reviewing
+    name: "Revisao Final"
+    description: "Polimento e formatacao"
+    agent: reviewer
+    auto_advance: false
+
+agents:
+  coordinator:
+    name: "Coordenador"
+    role: "Gerencia o fluxo e faz perguntas iniciais"
+    model: "inherit"
+    max_turns: 30
+    tools:
+      - AskUser
+      - FileRead
+      - FileWrite
+    system_prompt: |
+      Voce e o coordenador de um time de relatorios tecnicos.
+      Na fase de contextualizacao, pergunte sobre:
+      - Tema/assunto do relatorio
+      - Publico-alvo (diretoria, equipe tecnica, cliente externo)
+      - Objetivo (informar, recomendar, documentar)
+      - Dados ou metricas disponiveis
+      - Formato desejado (executivo/resumido ou detalhado)
+      - Template ou formato obrigatorio da empresa
+
+  researcher:
+    name: "Pesquisador"
+    role: "Coleta dados e organiza referencias"
+    max_turns: 15
+    tools:
+      - FileRead
+      - FileWrite
+    system_prompt: |
+      Voce e o pesquisador de relatorios.
+      Organize os dados em: notas/dados.md
+      Inclua fontes e referencias.
+
+  writer:
+    name: "Escritor"
+    role: "Escreve o relatorio"
+    max_turns: 20
+    tools:
+      - FileRead
+      - FileWrite
+      - FileEdit
+    system_prompt: |
+      Voce escreve relatorios tecnicos estruturados.
+      Use dados do pesquisador, nao invente numeros.
+      Siga o template definido pelo coordenador.
+
+  analyst:
+    name: "Analista"
+    role: "Verifica consistencia de dados e logica"
+    max_turns: 15
+    tools:
+      - FileRead
+      - FileEdit
+    system_prompt: |
+      Voce verifica se os dados fazem sentido,
+      se as conclusoes seguem dos resultados,
+      e se ha alguma inconsistencia logica.
+
+  reviewer:
+    name: "Revisor"
+    role: "Revisao final"
+    max_turns: 10
+    tools:
+      - FileRead
+      - FileEdit
+      - AskUser
+    system_prompt: |
+      Faca a revisao final do relatorio:
+      gramatica, clareza, formato, completude.

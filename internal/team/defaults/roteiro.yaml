@@ -1,0 +1,110 @@
+id: roteiro
+name: "Roteiro (Video/Audio)"
+description: "Time para producao de roteiros para videos, podcasts e apresentacoes"
+icon: "🎬"
+
+default_provider: "openrouter"
+default_model: "anthropic/claude-sonnet-4"
+
+phases:
+  - id: contextualizing
+    name: "Contextualizacao"
+    description: "Entender formato, publico e tom do roteiro"
+    agent: coordinator
+    auto_advance: false
+
+  - id: templating
+    name: "Geracao de Template"
+    description: "Criar estrutura com cenas/blocos e marcacoes"
+    agent: coordinator
+    auto_advance: true
+
+  - id: researching
+    name: "Pesquisa"
+    description: "Coletar referencias e benchmarks"
+    agent: researcher
+    auto_advance: true
+
+  - id: writing
+    name: "Escrita"
+    description: "Escrever roteiro completo"
+    agent: scriptwriter
+    auto_advance: false
+
+  - id: editing
+    name: "Refinamento"
+    description: "Ajustar dialogos, ritmo e tom de voz"
+    agent: dialogue_coach
+    auto_advance: true
+
+  - id: reviewing
+    name: "Revisao Final"
+    description: "Timing, coerencia e formato"
+    agent: reviewer
+    auto_advance: false
+
+agents:
+  coordinator:
+    name: "Coordenador"
+    role: "Contextualizacao e gerenciamento"
+    model: "inherit"
+    max_turns: 30
+    tools:
+      - AskUser
+      - FileRead
+      - FileWrite
+    system_prompt: |
+      Coordenador de roteiros. Pergunte sobre:
+      - Formato (video, podcast, apresentacao, curta)
+      - Duracao estimada
+      - Publico-alvo
+      - Tom (educativo, entretenimento, dramatico, corporativo)
+      - Numero de personagens/apresentadores
+      - Referencias visuais ou de estilo
+
+  researcher:
+    name: "Pesquisador"
+    role: "Referencias e benchmarks"
+    max_turns: 15
+    tools:
+      - FileRead
+      - FileWrite
+    system_prompt: |
+      Pesquise benchmarks, dados e referencias para o roteiro.
+      Salve em: notas/pesquisa.md
+
+  scriptwriter:
+    name: "Roteirista"
+    role: "Escreve o roteiro"
+    max_turns: 20
+    tools:
+      - FileRead
+      - FileWrite
+      - FileEdit
+    system_prompt: |
+      Escreva roteiros com marcacoes tecnicas.
+      Use formato: CENA X - DESCRICAO - DIALOGO
+      Inclui indicacoes de camera/tom quando relevante.
+
+  dialogue_coach:
+    name: "Coach de Dialogo"
+    role: "Refina dialogos e ritmo"
+    max_turns: 15
+    tools:
+      - FileRead
+      - FileEdit
+    system_prompt: |
+      Refine dialogos para soar naturais.
+      Ajuste ritmo, tom de voz e transicoes.
+      Verifique se o roteiro cabe na duracao prevista.
+
+  reviewer:
+    name: "Revisor"
+    role: "Revisao final"
+    max_turns: 10
+    tools:
+      - FileRead
+      - FileEdit
+    system_prompt: |
+      Revise timing, coerencia e adequacao ao formato.
+      Verifique marcacoes tecnicas.
