@@ -213,6 +213,66 @@ func TestAgentDefinitionFields(t *testing.T) {
 	assert.Equal(t, 20, a.MaxTurns)
 }
 
+// --- Times definidos pelo usuário ---
+
+func TestLoaderListIncludesUserDefinedTeam(t *testing.T) {
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+
+	userTeamsDir := filepath.Join(tmpHome, ".config", "escribia", "teams")
+	require.NoError(t, os.MkdirAll(userTeamsDir, 0700))
+
+	yaml := "id: meu-time\nname: \"Meu Time\"\nicon: \"🚀\"\ndefault_provider: studiolm\ndefault_model: qwen\n"
+	require.NoError(t, os.WriteFile(filepath.Join(userTeamsDir, "meu-time.yaml"), []byte(yaml), 0644))
+
+	loader := NewLoader()
+	ids := make(map[string]bool)
+	for _, team := range loader.List() {
+		ids[team.ID] = true
+	}
+	assert.True(t, ids["meu-time"], "time do usuário deve aparecer em List()")
+}
+
+func TestLoaderLoadUserDefinedTeam(t *testing.T) {
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+
+	userTeamsDir := filepath.Join(tmpHome, ".config", "escribia", "teams")
+	require.NoError(t, os.MkdirAll(userTeamsDir, 0700))
+
+	yaml := "id: meu-time\nname: \"Meu Time\"\nicon: \"🚀\"\ndefault_provider: studiolm\ndefault_model: qwen\n"
+	require.NoError(t, os.WriteFile(filepath.Join(userTeamsDir, "meu-time.yaml"), []byte(yaml), 0644))
+
+	loader := NewLoader()
+	team, err := loader.Load("meu-time")
+	require.NoError(t, err)
+	assert.Equal(t, "Meu Time", team.Name)
+	assert.Equal(t, "🚀", team.Icon)
+	assert.Equal(t, "studiolm", team.DefaultProvider)
+}
+
+func TestLoaderUserDefinedDoesNotOverwriteEmbedded(t *testing.T) {
+	// Arquivo de usuário com ID já existente no embedded não substitui: é tratado como override
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+
+	userTeamsDir := filepath.Join(tmpHome, ".config", "escribia", "teams")
+	require.NoError(t, os.MkdirAll(userTeamsDir, 0700))
+
+	yaml := "id: artigo\nname: \"Nome Sobrescrito\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(userTeamsDir, "artigo.yaml"), []byte(yaml), 0644))
+
+	loader := NewLoader()
+	// List deve mostrar artigo apenas uma vez
+	count := 0
+	for _, team := range loader.List() {
+		if team.ID == "artigo" {
+			count++
+		}
+	}
+	assert.Equal(t, 1, count, "artigo deve aparecer exatamente uma vez")
+}
+
 // --- Overrides de usuário e projeto ---
 
 func TestLoaderLoadWithUserOverride(t *testing.T) {

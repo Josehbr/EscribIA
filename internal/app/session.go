@@ -20,9 +20,10 @@ type AppSession struct {
 	Provider     provider.Provider
 	Registry     *tools.Registry
 	SystemPrompt string
+	VaultPath    string
 }
 
-// Setup initializes a session via user interactions (team selection, provider creation, vault init).
+// Setup initializes a session via user interactions (team selection, vault path, provider creation).
 // Returns nil, nil when the user cancels team selection.
 // Example: sess, err := Setup(scanner)
 func Setup(scanner *bufio.Scanner) (*AppSession, error) {
@@ -32,11 +33,28 @@ func Setup(scanner *bufio.Scanner) (*AppSession, error) {
 		return nil, fmt.Errorf("nenhum time encontrado em %q", "defaults/*.yaml")
 	}
 
-	selectedTeam := SelectTeam(availableTeams, scanner)
-	if selectedTeam == nil {
-		return nil, nil
+	var selectedTeam *team.TeamDefinition
+	for {
+		choice := SelectTeam(availableTeams, scanner)
+		if choice == nil {
+			return nil, nil
+		}
+		if choice.ID != registerNewTeamID {
+			selectedTeam = choice
+			break
+		}
+		if RegisterTeamFlow(scanner, os.Stdout) {
+			// Reload so the new team appears in the list
+			loader = team.NewLoader()
+			availableTeams = loader.List()
+		}
 	}
 	fmt.Printf("\nTime selecionado: %s %s\nDescricao: %s\n\n", selectedTeam.Icon, selectedTeam.Name, selectedTeam.Description)
+
+	vaultPath, err := promptVaultPath(scanner, selectedTeam.ID)
+	if err != nil {
+		return nil, err
+	}
 
 	factoryCfg, err := provider.LoadFactoryConfig("")
 	if err != nil {
@@ -49,7 +67,7 @@ func Setup(scanner *bufio.Scanner) (*AppSession, error) {
 	}
 	fmt.Printf("Provider: %s (%s)\n", prov.Name(), prov.Model())
 
-	reg, err := buildRegistry(selectedTeam.ID)
+	reg, err := buildRegistry(vaultPath)
 	if err != nil {
 		return nil, err
 	}
@@ -60,16 +78,34 @@ func Setup(scanner *bufio.Scanner) (*AppSession, error) {
 		Provider:     prov,
 		Registry:     reg,
 		SystemPrompt: BuildSystemPrompt(selectedTeam),
+		VaultPath:    vaultPath,
 	}, nil
 }
 
-// buildRegistry creates the vault for teamID and registers all standard tools.
-func buildRegistry(teamID string) (*tools.Registry, error) {
-	homeDir, err := os.UserHomeDir()
+// promptVaultPath asks the user for a vault directory path.
+// Pressing Enter accepts the default (~/EscribIA-Vault/<teamID>).
+// A leading ~/ is expanded to the user's home directory.
+func promptVaultPath(scanner *bufio.Scanner, teamID string) (string, error) {
+	home, err := os.UserHomeDir()
 	if err != nil {
-		return nil, fmt.Errorf("erro ao obter home directory: %w", err)
+		return "", fmt.Errorf("obter home directory: %w", err)
 	}
-	v, err := vault.NewVault(filepath.Join(homeDir, "EscribIA-Vault", teamID))
+	defaultPath := filepath.Join(home, "EscribIA-Vault", teamID)
+
+	fmt.Printf("Vault path [~/EscribIA-Vault/%s]: ", teamID)
+	if !scanner.Scan() {
+		return defaultPath, nil
+	}
+	input := strings.TrimSpace(scanner.Text())
+	if input == "" {
+		return defaultPath, nil
+	}
+	return expandHome(input), nil
+}
+
+// buildRegistry creates the vault at vaultPath and registers all standard tools.
+func buildRegistry(vaultPath string) (*tools.Registry, error) {
+	v, err := vault.NewVault(vaultPath)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao criar vault: %w", err)
 	}
@@ -81,6 +117,7 @@ func buildRegistry(teamID string) (*tools.Registry, error) {
 	reg.Register(tools.NewFileEditTool(v))
 	reg.Register(tools.NewListFilesTool(v))
 	reg.Register(tools.NewAskUserTool())
+	reg.Register(tools.NewWebSearchTool())
 	return reg, nil
 }
 

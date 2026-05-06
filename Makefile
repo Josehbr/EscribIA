@@ -9,7 +9,7 @@ BINARY_NAME=escribia
 VERSION?=$(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 LDFLAGS=-ldflags "-X main.version=$(VERSION)"
 
-.PHONY: build run test clean tidy install setup-go
+.PHONY: build run test test-coverage clean tidy install setup-go
 
 setup-go:
 	@echo "Go local disponivel em .tools/go/bin/"
@@ -26,6 +26,12 @@ dev:
 
 test:
 	go test ./...
+
+test-coverage:
+	go test -race -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out | tail -1
+	go tool cover -html=coverage.out -o coverage.html
+	@echo "Relatório: coverage.html"
 
 tidy:
 	go mod tidy

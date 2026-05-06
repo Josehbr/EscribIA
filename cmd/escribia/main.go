@@ -8,11 +8,18 @@ import (
 	"os/signal"
 
 	"github.com/Josehbr/EscribIA/internal/app"
+	"github.com/Josehbr/EscribIA/internal/provider"
 )
 
 var version = "dev"
 
 func main() {
+	// Carrega variáveis de ambiente do .env antes de qualquer coisa.
+	// Ordem de busca: .env no diretório atual → ~/.config/escribia/.env
+	if err := provider.LoadDotEnv(provider.DefaultDotEnvPaths()...); err != nil {
+		fmt.Fprintf(os.Stderr, "Aviso: falha ao carregar .env: %v\n", err)
+	}
+
 	// Contexto raiz com cancelamento via Ctrl+C — propaga para requests HTTP em curso.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()

@@ -39,6 +39,7 @@ func newLoaderFromFS(teamsFS fs.FS) *Loader {
 		projectDir: ".escribia/teams",
 	}
 	l.loadEmbedded()
+	l.loadUserTeams()
 	return l
 }
 
@@ -82,6 +83,27 @@ func (l *Loader) List() []TeamDefinition {
 }
 
 // --- Interno ---
+
+// loadUserTeams scans userDir for YAML files whose IDs are not already in embedded.
+// Files with a known ID are skipped here — they are applied as overrides in Load().
+func (l *Loader) loadUserTeams() {
+	entries, err := os.ReadDir(l.userDir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !hasSuffix(entry.Name(), ".yaml") {
+			continue
+		}
+		t, err := loadYAML[TeamDefinition](filepath.Join(l.userDir, entry.Name()))
+		if err != nil || t.ID == "" {
+			continue
+		}
+		if _, exists := l.embedded[t.ID]; !exists {
+			l.embedded[t.ID] = t
+		}
+	}
+}
 
 func (l *Loader) loadEmbedded() {
 	entries, err := fs.ReadDir(l.teamsFS, "defaults")

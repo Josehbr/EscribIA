@@ -33,10 +33,11 @@ func NewTurnRunner(reg *tools.Registry, scanner *bufio.Scanner, output io.Writer
 }
 
 // ExecuteTurn runs up to maxTurns of the LLM+tools loop for the current message history.
-// Returns the updated message slice including assistant responses and tool results.
-// Example: msgs = runner.ExecuteTurn(ctx, prov, systemPrompt, msgs)
-func (r *TurnRunner) ExecuteTurn(ctx context.Context, prov provider.Provider, systemPrompt string, messages []provider.ChatMessage) []provider.ChatMessage {
+// Returns the updated messages and the token usage from the final assistant turn.
+// Example: msgs, usage = runner.ExecuteTurn(ctx, prov, systemPrompt, msgs)
+func (r *TurnRunner) ExecuteTurn(ctx context.Context, prov provider.Provider, systemPrompt string, messages []provider.ChatMessage) ([]provider.ChatMessage, provider.Usage) {
 	const maxTurns = 10
+	var lastUsage provider.Usage
 	for turn := 0; turn < maxTurns; turn++ {
 		if ctx.Err() != nil {
 			break
@@ -54,13 +55,23 @@ func (r *TurnRunner) ExecuteTurn(ctx context.Context, prov provider.Provider, sy
 			})
 		}
 		if result.Done {
+			lastUsage = result.AssistantMsg.Usage
+			r.printUsage(lastUsage)
 			break
 		}
 		toolResults := r.runToolCalls(ctx, result.AssistantMsg.ToolCalls)
 		messages = append(messages, toolResults...)
 		fmt.Fprintf(r.output, "[Resultados incorporados. Proximo turno...]\n\n")
 	}
-	return messages
+	return messages, lastUsage
+}
+
+func (r *TurnRunner) printUsage(u provider.Usage) {
+	if u.TotalTokens == 0 {
+		return
+	}
+	fmt.Fprintf(r.output, "[Tokens: prompt=%d, completion=%d, total=%d]\n",
+		u.PromptTokens, u.CompletionTokens, u.TotalTokens)
 }
 
 func (r *TurnRunner) runOneTurn(ctx context.Context, prov provider.Provider, systemPrompt string, messages []provider.ChatMessage) (engine.TurnResult, string) {

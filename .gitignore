@@ -16,7 +16,8 @@ coverage.html
 # Toolchain local (253 MB — não commitar)
 .tools/
 
-# Configuração local com API keys
+# Configuração local com API keys — NUNCA commitar
+.env
 *.local.yaml
 *.local.env
 
